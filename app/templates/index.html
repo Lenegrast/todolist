@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>To do list</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <style>
+    body { font-family: 'Segoe UI', system-ui, sans-serif; }
+    .task-card {
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .task-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.2), 0 8px 10px -6px rgb(0 0 0 / 0.2);
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-200 min-h-screen">
+  <div class="max-w-2xl mx-auto py-12 px-6">
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-10">
+      <div>
+        <h1 class="text-5xl font-bold neon-text text-blue-400">ToDo list</h1>
+        <p class="text-zinc-500 mt-1">why are you running</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <div id="stats" class="text-sm text-zinc-400"></div>
+        
+      </div>
+    </div>
+
+    <!-- Add new task -->
+    <div class="bg-zinc-900 rounded-3xl p-8 mb-20 shadow-2xl border border-zinc-8000">
+      <div class="flex gap-5">
+        <input 
+          id="title-input"
+          type="text" 
+          placeholder="Название"
+          class="flex-1 bg-zinc-800 border border-zinc-700 focus:border-blue-500 focus:outline-none rounded-2xl px-5 py-3 text-lg transition-all">
+        <input 
+          id="desc-input"
+          type="text" 
+          placeholder="Описание"
+          class="flex-1 bg-zinc-800 border border-zinc-700 focus:border-blue-500 focus:outline-none rounded-2xl px-4 py-2 text-lg transition-all">
+        <button 
+          onclick="createTask()"
+          class="bg-blue-600 hover:bg-blue-500 px-0 rounded-2xl font-semibold text-lg transition-all active:scale-95">
+          Добавить
+        </button>
+      </div>
+    </div>
+
+    <!-- Tasks list -->
+    <div id="tasks-list" class="space-y-4">
+      <!-- Tasks will be injected here by JS -->
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000"; // поменяй если у тебя другой порт
+
+    async function fetchTasks() {
+      const res = await fetch(`${API_BASE}/tasks/`);
+      const tasks = await res.json();
+      renderTasks(tasks);
+      updateStats(tasks);
+    }
+
+    function renderTasks(tasks) {
+      const container = document.getElementById('tasks-list');
+      container.innerHTML = tasks.map(task => `
+        <div class="task-card bg-zinc-900 border border-zinc-800 rounded-3xl p-6 group">
+          <div class="flex items-start justify-between">
+            <div class="flex-1">
+              <h3 class="text-xl font-semibold text-white">${task.title}</h3>
+              ${task.description ? `<p class="text-zinc-400 mt-2 text-sm">${task.description}</p>` : ''}
+            </div>
+            <div class="flex gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button onclick="editTask(${task.id}, '${task.title}', '${task.description || ''}')" 
+                      class="text-blue-400 hover:text-blue-300 transition-colors">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button onclick="deleteTask(${task.id})" 
+                      class="text-red-400 hover:text-red-300 transition-colors">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateStats(tasks) {
+      document.getElementById('stats').innerHTML = `
+        Всего задач: <span class="text-blue-400 font-semibold">${tasks.length}</span>
+      `;
+    }
+
+    async function createTask() {
+      const title = document.getElementById('title-input').value.trim();
+      if (!title) return alert("Название задачи обязательно, брат");
+
+      const description = document.getElementById('desc-input').value.trim();
+
+      await fetch(`${API_BASE}/tasks/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, description: description || null })
+      });
+
+      document.getElementById('title-input').value = '';
+      document.getElementById('desc-input').value = '';
+      fetchTasks();
+    }
+
+    async function deleteTask(id) {
+      if (!confirm("Точно удалить задачу?")) return;
+      
+      await fetch(`${API_BASE}/deleteTask/${id}`, { method: 'DELETE' });
+      fetchTasks();
+    }
+
+    async function editTask(id, currentTitle, currentDesc) {
+      const newTitle = prompt("Новое название:", currentTitle);
+      if (newTitle === null) return;
+
+      const newDesc = prompt("Новое описание:", currentDesc || '');
+
+      await fetch(`${API_BASE}/change_task/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: newTitle.trim(),
+          description: newDesc ? newDesc.trim() : null
+        })
+      });
+
+      fetchTasks();
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    // Загружаем задачи при старте
+    window.onload = fetchTasks;
+  </script>
+</body>
+</html>
